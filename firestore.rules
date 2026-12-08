@@ -86,7 +86,11 @@ service cloud.firestore {
     match /vault/{gameKey} {
       allow get: if true;
       allow list: if isAdmin();
-      allow write: if isAdmin();
+      allow create, delete: if isAdmin();
+      // Only the owner changes a game's scenario names (island, town, militia).
+      allow update: if isAdmin()
+        && (isOwner()
+          || request.resource.data.get('names', {}).get('scen', null) == resource.data.get('names', {}).get('scen', null));
 
       match /events/{eventId} {
         allow get, list: if true;

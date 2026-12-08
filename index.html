@@ -787,11 +787,17 @@ body.paused-bar .ip-full{top:var(--pbh,0px)}
           <label class="chk"><input type="radio" name="adEVenue" id="adEIn" value="in"> Indoors, bad-weather plan (fireteams check in to rooms instead of GPS)</label>
           <details id="adERoomsBox"><summary class="small">Rooms and what each one holds</summary><p class="small muted" style="margin:6px 0">Each room holds up to two places from the island map. Rename a room or change its floor here. Saved with Save changes.</p><div class="list" id="adERooms"></div><div class="row" style="justify-content:flex-start"><button type="button" id="adERoomAdd" style="flex:0 0 auto">Add a room</button><button type="button" id="adERoomReset" style="flex:0 0 auto">Reset to the standard rooms</button></div></details>
         </fieldset>
-        <fieldset class="stack" style="border:1px solid var(--line);border-radius:6px;padding:8px 12px"><legend class="small">Names in this game</legend>
+        <fieldset class="stack" data-noname style="border:1px solid var(--line);border-radius:6px;padding:8px 12px"><legend class="small">Names in this game</legend>
           <p class="small muted" style="margin:0">Blue Force and Red Force keep those labels. Change who each force is and what the four key sites are called. Site powers stay the same. Players see the new names as soon as you save.</p>
           <div class="row"><label for="adNBF">Blue Force is<input id="adNBF" maxlength="40" placeholder="US-led Coalition"></label><label for="adNBS">Short name in sentences<input id="adNBS" maxlength="30" placeholder="the Coalition"></label></div>
           <div class="row"><label for="adNRF">Red Force is<input id="adNRF" maxlength="40" placeholder="North Korea"></label><label for="adNRS">Short name in sentences<input id="adNRS" maxlength="30" placeholder="North Korea"></label></div>
           <div class="row" id="adNSites"></div>
+          <div class="stack" id="adNScen" style="gap:6px"><b class="small">Scenario names (owner only)</b>
+            <p class="small muted" style="margin:0" id="adNScenNote">Renames the island, town and militia everywhere in this game: screens, messages, intel, injects, role cards and the AAR. Other games keep their own names.</p>
+            <div class="row"><label for="adNIsl">The island<input id="adNIsl" maxlength="40" placeholder="Marala Island"></label><label for="adNPl">Short name in sentences<input id="adNPl" maxlength="30" placeholder="Marala"></label></div>
+            <div class="row"><label for="adNTown">The town<input id="adNTown" maxlength="40" placeholder="Marala Town"></label><label for="adNMil">The militia<input id="adNMil" maxlength="40" placeholder="First Front"></label></div>
+            <div class="row"><label for="adNAdj">Red Force as a describing word<input id="adNAdj" maxlength="30" placeholder="North Korean"></label></div>
+          </div>
           <p class="small muted" style="margin:0">The built-in Capstone intel packages are written for the Coalition and North Korea. With other names, turn them off and build your own.</p>
           <div class="row" style="justify-content:flex-start"><button type="button" id="adNReset" style="flex:0 0 auto">Use the standard names</button></div>
         </fieldset>
@@ -1667,7 +1673,8 @@ const BASE_SITE_KEYS = SITE_KEYS.slice();
 // What holding each built-in site gives the holder. Shown in handouts, cards and the AOC view.
 const SITE_POWERS = { harbor:'lowers the holding wing\u2019s escalation tally', fuel:'UAV every 30 minutes', radar:'shows every site the other wing holds', airstrip:'drone flight every 10 minutes' };
 // Default force and site names. A game's cfg.names overrides these (Admin, Edit game, Names).
-const NAME_DEFAULTS = { B:{ full:'US-led Coalition', short:'the Coalition' }, R:{ full:'North Korea', short:'North Korea' }, sites:Object.fromEntries(BASE_SITE_KEYS.map(k => [k, SITES[k].name])) };
+const NAME_DEFAULTS = { B:{ full:'US-led Coalition', short:'the Coalition' }, R:{ full:'North Korea', short:'North Korea' }, sites:Object.fromEntries(BASE_SITE_KEYS.map(k => [k, SITES[k].name])),
+  scen:{ isl:'Marala Island', pl:'Marala', town:'Marala Town', mil:'First Front', adj:'' } };
 // The names in use for the loaded game, and a signature to tell when they change.
 let NAMES = cleanNames(null), namesSig = JSON.stringify(NAMES);
 // Drops a leading "the" ("the Coalition" -> "Coalition").
@@ -1679,8 +1686,12 @@ function cleanNames(n){
   n = n && typeof n === 'object' ? n : {};
   const t = (v, d, m) => String(v == null ? '' : v).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, m) || d;
   const side = k => ({ full:t(n[k] && n[k].full, NAME_DEFAULTS[k].full, 40), short:t(n[k] && n[k].short, NAME_DEFAULTS[k].short, 30) });
-  return { B:side('B'), R:side('R'), sites:Object.fromEntries(BASE_SITE_KEYS.map(k => [k, t(n.sites && n.sites[k], NAME_DEFAULTS.sites[k], 24)])) };
+  const sc = n.scen || {}, SD = NAME_DEFAULTS.scen;
+  return { B:side('B'), R:side('R'), sites:Object.fromEntries(BASE_SITE_KEYS.map(k => [k, t(n.sites && n.sites[k], NAME_DEFAULTS.sites[k], 24)])),
+    scen:{ isl:t(sc.isl, SD.isl, 40), pl:t(sc.pl, SD.pl, 30), town:t(sc.town, SD.town, 40), mil:t(sc.mil, SD.mil, 40), adj:t(sc.adj, '', 30) } };
 }
+// Names as saved in a game: null when all standard, and no scenario names unless the owner changed them.
+function namesPack(n){ n = cleanNames(n); if (namesDefault(n)) return null; if (JSON.stringify(n.scen) === JSON.stringify(cleanNames(null).scen)) delete n.scen; return n; }
 // True when a game uses the default names.
 function namesDefault(n){ return JSON.stringify(cleanNames(n)) === JSON.stringify(cleanNames(null)); }
 // Applies a game's names to SIDES, SITES and map labels. Returns true if anything changed so screens rebuild.
@@ -1691,22 +1702,40 @@ function applyNames(cfg){
   ['B', 'R'].forEach(k => { SIDES[k].long = SIDES[k].name + ' - ' + n[k].full; });
   BASE_SITE_KEYS.forEach(k => { SITES[k].name = n.sites[k]; SITES[k].letter = n.sites[k].charAt(0).toUpperCase(); });
   if (typeof MAP_POINTS !== 'undefined') MAP_POINTS.forEach(p => { if (BASE_SITE_KEYS.includes(p[0])) p[1] = n.sites[p[0]]; });
+  nameAll();
   return true;
 }
-// Rewrites default force names in any text (Coalition, North Korea) to the game's names.
-function natTxt(t){
-  const B = NAMES.B, R = NAMES.R;
-  if (B.full === NAME_DEFAULTS.B.full && B.short === NAME_DEFAULTS.B.short && R.full === NAME_DEFAULTS.R.full && R.short === NAME_DEFAULTS.R.short) return t;
-  return String(t == null ? '' : t).replace(/US-led Coalition|[Tt]he Coalition|Coalition|North Korean|North Korea/g, m => m === 'US-led Coalition' ? B.full : m === 'the Coalition' ? B.short : m === 'The Coalition' ? capFirst(B.short) : m === 'Coalition' ? bareName(B.short) : m === 'North Korean' ? bareName(R.short) : R.short);
+// Rewrites the default scenario names in text (Marala, Marala Town, First Front, Coalition, North Korea, site names) to the game's names.
+// The game's own names map to themselves, so text that already has them is left alone.
+let nameRx = null, nameMap = null, nameRxSig = null;
+function nameRules(){
+  if (nameRxSig === namesSig) return nameRx; nameRxSig = namesSig; nameRx = null; nameMap = new Map();
+  if (namesDefault(NAMES)) return null;
+  const B = NAMES.B, R = NAMES.R, C = NAMES.scen, D = NAME_DEFAULTS, adj = C.adj || (R.short === D.R.short ? 'North Korean' : bareName(R.short));
+  const pairs = [['US-led Coalition', B.full], ['the Coalition', B.short], ['The Coalition', capFirst(B.short)], ['Coalition', bareName(B.short)],
+    ['North Koreans', adj + 's'], ['North Korean', adj], ['North Korea', R.short],
+    ['Marala Island', C.isl], ['Marala Town', C.town], ['Marala', C.pl], ['First Front', C.mil]].concat(BASE_SITE_KEYS.map(k => [D.sites[k], NAMES.sites[k]]));
+  pairs.slice().forEach(([k, v]) => { if (/[a-z]/.test(k)) pairs.push([k.toUpperCase(), v.toUpperCase()]); });
+  pairs.forEach(([k, v]) => { if (!nameMap.has(v)) nameMap.set(v, v); });
+  pairs.forEach(([k, v]) => { if (k !== v && nameMap.get(k) === k && pairs.some(p => p[1] === k)) return; nameMap.set(k, v); });
+  const keys = [...nameMap.keys()].filter(Boolean).sort((x, y) => y.length - x.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  try { nameRx = new RegExp('(?<![A-Za-z])(?:' + keys.join('|') + ')(?![A-Za-z])', 'g'); } catch(e){ nameRx = new RegExp('\\b(?:' + keys.join('|') + ')(?![A-Za-z])', 'g'); }
+  return nameRx;
 }
-// natTxt plus site names: rewrites default site names in text to the game's names.
-function nameTxt(t){
-  t = natTxt(t);
-  if (BASE_SITE_KEYS.every(k => NAMES.sites[k] === NAME_DEFAULTS.sites[k])) return t;
-  const keys = BASE_SITE_KEYS.slice().sort((a, b) => NAME_DEFAULTS.sites[b].length - NAME_DEFAULTS.sites[a].length);
-  const re = new RegExp(keys.map(k => NAME_DEFAULTS.sites[k].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
-  return String(t).replace(re, m => NAMES.sites[keys.find(k => NAME_DEFAULTS.sites[k] === m)]);
+function nameTxt(t){ const rx = nameRules(); if (!rx || t == null) return t; return String(t).replace(rx, m => nameMap.has(m) ? nameMap.get(m) : m); }
+function natTxt(t){ return nameTxt(t); }
+// Applies the game's names to every piece of text on screen, including the page title. Inputs are left as typed.
+// Parts marked data-noname (the names forms) keep the standard names so the labels still say which name is which.
+const nameSeen = new WeakMap();
+function nameNode(n){
+  const r = nameSeen.get(n); if (r && r.out === n.data) return;
+  const p = n.parentNode; if (!p || p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || (p.closest && p.closest('[data-noname]'))) return;
+  const orig = n.data, out = nameTxt(orig); nameSeen.set(n, { orig, out }); if (out !== orig) n.data = out;
 }
+function nameTree(root){ if (!root) return; if (root.nodeType === 3){ nameNode(root); return; } if (root.nodeType !== 1 && root.nodeType !== 9) return; const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) nameNode(n); }
+// After the names change: puts each rewritten piece of text back to its original, then rewrites it with the new names.
+function nameAll(){ if (typeof document === 'undefined') return; const w = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())){ const r = nameSeen.get(n); if (r && r.out === n.data && r.orig !== n.data) n.data = r.orig; nameSeen.delete(n); } nameTree(document.documentElement); }
+if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') new MutationObserver(ms => { if (!nameRules()) return; ms.forEach(m => { if (m.type === 'characterData') nameNode(m.target); else m.addedNodes.forEach(nameTree); }); }).observe(document.documentElement, { childList:true, subtree:true, characterData:true });
 // Engine: adds a new key site mid-game (White Force, Make site). Checks the key, name, point and code words.
 function siteMake(S, p, e){
   const k = String(p.k || ''), pt = p.pt, name = String(p.name || '').trim().slice(0, 40);
@@ -4754,10 +4783,14 @@ function adminEdit(g){
 function adNamesShow(n){
   n = cleanNames(n);
   $('#adNBF').value = n.B.full; $('#adNBS').value = n.B.short; $('#adNRF').value = n.R.full; $('#adNRS').value = n.R.short;
+  { const own = ad.role === 'owner'; $('#adNIsl').value = n.scen.isl; $('#adNPl').value = n.scen.pl; $('#adNTown').value = n.scen.town; $('#adNMil').value = n.scen.mil; $('#adNAdj').value = n.scen.adj;
+    $$('#adNScen input').forEach(i => i.disabled = !own); $('#adNScenNote').textContent = own ? 'Renames the island, town and militia everywhere in this game: screens, messages, intel, injects, role cards and the AAR. Other games keep their own names.' : 'Only the owner can change these.'; }
   $('#adNSites').innerHTML = BASE_SITE_KEYS.map(k => '<label>' + esc(NAME_DEFAULTS.sites[k]) + ' <span class="muted">(' + esc(SITE_POWERS[k]) + ')</span><input data-adnsite="' + k + '" maxlength="24" value="' + esc(n.sites[k]) + '" placeholder="' + esc(NAME_DEFAULTS.sites[k]) + '"></label>').join('');
 }
 // Reads the names fields in Edit game.
-function adNamesRead(){ return cleanNames({ B:{ full:$('#adNBF').value, short:$('#adNBS').value }, R:{ full:$('#adNRF').value, short:$('#adNRS').value }, sites:Object.fromEntries($$('#adNSites [data-adnsite]').map(i => [i.dataset.adnsite, i.value])) }); }
+function adNamesRead(){ const was = cleanNames(ad.editing && ad.editing.cfg && ad.editing.cfg.names).scen;
+  return cleanNames({ B:{ full:$('#adNBF').value, short:$('#adNBS').value }, R:{ full:$('#adNRF').value, short:$('#adNRS').value }, sites:Object.fromEntries($$('#adNSites [data-adnsite]').map(i => [i.dataset.adnsite, i.value])),
+    scen:ad.role === 'owner' ? { isl:$('#adNIsl').value, pl:$('#adNPl').value, town:$('#adNTown').value, mil:$('#adNMil').value, adj:$('#adNAdj').value } : was }); }
 $('#adNReset').onclick = () => adNamesShow(null);
 // Places a room can stand in for on the indoor plan.
 const AD_PLACES = () => [['', 'Nothing']].concat(BASE_SITE_KEYS.map(k => [k, SITES[k].name]), [['town', 'Marala Town'], ['lzB', 'Blue Force HQ'], ['lzR', 'Red Force HQ'], ['wc', 'White Force']], (DEFAULT_MAP.pois || []).map((x, i) => ['poi-0-' + i, x.name]));
@@ -4785,7 +4818,7 @@ $('#adEdit').addEventListener('submit', async ev => {
   { const nm = adNamesRead(), low = BASE_SITE_KEYS.map(k => nm.sites[k].toLowerCase());
     if (new Set(low).size < low.length){ msg('Give each key site a different name.'); return; }
     if (nm.B.full.toLowerCase() === nm.R.full.toLowerCase()){ msg('Blue Force and Red Force need different names.'); return; }
-    if (namesDefault(nm)) delete cfg.names; else cfg.names = nm; }
+    { const pk = namesPack(nm); if (pk) cfg.names = pk; else delete cfg.names; } }
   const np = { W:'#adPW', A:'#adPA', B:'#adPB', R:'#adPR', TB:'#adPTB', TR:'#adPTR', OC:'#adPOC', D:'#adPD', L:'#adPL' };
   const given = Object.entries(np).map(([k, s]) => [k, $(s).value.trim()]).filter(([, v]) => v);
   if (new Set(given.map(([, v]) => v)).size < given.length){ msg('Each new role PIN must be different.'); return; }
@@ -5111,7 +5144,7 @@ function openAAR(){
   if (!w){ toast('Your browser blocked the report window. Allow pop-ups for this site and try again.', true); return; }
   w.document.write('<!doctype html><title>Building the AAR…</title><body style="font:16px system-ui;padding:24px">Building the after-action report…</body>'); w.document.close();
   setTimeout(() => {
-    let html; try { html = aarReportHTML(buildAAR()); } catch(e){ console.warn('aar', e); w.document.body.textContent = 'The report could not be built: ' + (e && e.message); return; }
+    let html; try { html = nameTxt(aarReportHTML(buildAAR())); } catch(e){ console.warn('aar', e); w.document.body.textContent = 'The report could not be built: ' + (e && e.message); return; }
     w.document.open(); w.document.write(html); w.document.close();
     setTimeout(() => { try { w.focus(); w.print(); } catch(e){} }, 600);
   }, 30);
@@ -5158,7 +5191,7 @@ function openRoleCards(){
   if (!app.cfg){ toast('No game is loaded.', true); return; }
   const w = window.open('', '_blank');
   if (!w){ toast('Your browser blocked the role cards window. Allow pop-ups for this site and try again.', true); return; }
-  let html; try { html = roleCardsHTML(); } catch(e){ w.document.body.textContent = 'The role cards could not be built: ' + (e && e.message); return; }
+  let html; try { html = nameTxt(roleCardsHTML()); } catch(e){ w.document.body.textContent = 'The role cards could not be built: ' + (e && e.message); return; }
   w.document.open(); w.document.write(html); w.document.close();
 }
 // Downloads the whole game (settings, events and AAR) as a JSON file.
@@ -8969,7 +9002,7 @@ function buildWhite(){
           <div class="row"><label>Board clock starts at<input name="start" maxlength="4" inputmode="numeric" placeholder="0600"></label><label>Game length (minutes)<input name="len" type="number" min="30" max="300"></label></div>
           <div class="row" style="justify-content:flex-start;align-items:center"><button type="submit" style="flex:0 0 auto">Save game window</button><span class="small muted" data-bswinmsg></span></div>
         </form>
-        <form class="stack bsec" data-bsnames><h3 class="small">Names in this game</h3>
+        <form class="stack bsec" data-bsnames data-noname><h3 class="small">Names in this game</h3>
           <p class="small muted" style="margin:0" data-bsnamesnote></p>
           <div class="row"><label>Blue Force is<input name="bf" maxlength="40"></label><label>Short name in sentences<input name="bs" maxlength="30"></label></div>
           <div class="row"><label>Red Force is<input name="rf" maxlength="40"></label><label>Short name in sentences<input name="rs" maxlength="30"></label></div>
@@ -9279,12 +9312,12 @@ function buildWhite(){
         if (!t){ say('Type the grid where the team must go. Only the White Force and POC O/Cs see it.', null); return; }
         if (!g){ say('The board cannot read "' + t + '". Use a grid like ' + gridEg(true) + ' or ' + gridEg(false) + ', or lat, long.', true); return; }
         if (!inMap(g.pt)){ say('That location is outside this game\u2019s map. Check it.', true); return; }
-        say('Location set: ' + GEO.toMGRS(g.pt[0], g.pt[1], 5) + ' (square ' + squareOf(M, g.pt) + '). Hidden from the forces. POC O/C phones buzz within about 25 m and open the POC brief. This spot is used even if props are tied to the inject.', false); return; }
+        say('Location set: ' + GEO.toMGRS(g.pt[0], g.pt[1], 5) + ' (square ' + squareOf(M, g.pt) + '). Hidden from the forces. POC O/C phones buzz within about 60 m and open the POC brief. This spot is used even if props are tied to the inject.', false); return; }
       const np = tf.dataset.id ? Object.values(app.S.propUses || {}).filter(u => u.kind === 'tpl' && u.item === tf.dataset.id).length : 0;
-      if (np){ say(np === 1 ? 'Location comes from the prop tied to this inject in the Props step. POC O/C phones buzz within about 25 m of it and open the POC brief.' : 'Location comes from the ' + np + ' props tied to this inject in the Props step. Each prop spot counts: POC O/C phones buzz within about 25 m of whichever spot is nearest and open the POC brief.', false); return; }
+      if (np){ say(np === 1 ? 'Location comes from the prop tied to this inject in the Props step. POC O/C phones buzz within about 60 m of it and open the POC brief.' : 'Location comes from the ' + np + ' props tied to this inject in the Props step. Each prop spot counts: POC O/C phones buzz within about 60 m of whichever spot is nearest and open the POC brief.', false); return; }
       const m = MGRS_FULL_RE.exec(tf.text.value), pt = m && m[3].length === m[4].length ? GEO.parsePoint(m[1] + m[2] + m[3] + m[4]) : null;
       if (pt){ if (!inMap(pt)){ say('The grid ' + m[1] + ' ' + m[2] + ' ' + m[3] + ' ' + m[4] + ' in the message is outside this game\u2019s map. Check it.', true); return; }
-        say('Location found in the message: ' + m[1] + ' ' + m[2] + ' ' + m[3] + ' ' + m[4] + ' (square ' + squareOf(M, pt) + '). POC O/C phones buzz within about 25 m and open the POC brief.', false); }
+        say('Location found in the message: ' + m[1] + ' ' + m[2] + ' ' + m[3] + ' ' + m[4] + ' (square ' + squareOf(M, pt) + '). POC O/C phones buzz within about 60 m and open the POC brief.', false); }
       else say('No location yet. Write a full grid in the message, like ' + gridEg(true) + ' (the board reads the first one it finds), or pick Set a location. A prop tied to this inject in the Props step also sets one.', null); };
     const tplLocSet = t => { tf.locmode.value = t.noloc ? 'none' : t.loc ? 'set' : 'auto'; tf.loc.value = t.loc ? (t.locTxt || GEO.toMGRS(t.loc[0], t.loc[1], 5)) : ''; locSeen = null; tplLoc(); };
     tf.addEventListener('input', tplLoc); tf.addEventListener('change', tplLoc); setInterval(tplLoc, 800); tplLoc();
@@ -9309,7 +9342,7 @@ function buildWhite(){
     $('[data-crexport]', v).onclick = crExport;
     $('#crImport', v).onchange = () => { const fl = Array.from($('#crImport', v).files); $('#crImport', v).value = ''; if (fl.length) crImport(fl); };
     $('#crCombine', v).onchange = () => { const fl = Array.from($('#crCombine', v).files); $('#crCombine', v).value = ''; if (fl.length) crCombine(fl); }; }
-  const useTpl = t => { const f = $('form[data-wf="msg"]', v); f.to.value = t.to; f.label.value = hqFrom(t.from); f.text.value = fillT(t.text); f.scrollIntoView({ behavior:'smooth', block:'center' }); f.text.focus(); };
+  const useTpl = t => { const f = $('form[data-wf="msg"]', v); f.to.value = t.to; f.label.value = nameTxt(hqFrom(t.from)); f.text.value = nameTxt(fillT(t.text)); f.scrollIntoView({ behavior:'smooth', block:'center' }); f.text.focus(); };
   const qItem = t => ({ qid:'q' + uid(), tpl:Object.assign({}, t) });
   $('[data-templates]', v).addEventListener('click', ev => { const b = ev.target.closest('[data-tpl]'), q = ev.target.closest('[data-tplq]'); const k = b ? b.dataset.tpl : q ? q.dataset.tplq : null; if (k == null) return; const t = allTemplates(app.S)[+k]; if (!t) return; if (b) useTpl(t); else { writeEvent('injq_add', null, { items:[qItem(t)] }); toast('Queued: ' + t.label + '.'); } });
   $('[data-injqall]', v).onclick = () => { const S = app.S, have = new Set((S.injq || []).map(q => q.tid)), todo = allTemplates(S).filter(t => t.at != null && !have.has(t.id)); if (!todo.length){ toast('Every timed template is already in the queue.'); return; } if (!confirm('Add ' + todo.length + ' timed template' + (todo.length === 1 ? '' : 's') + ' to the inject queue?')) return; writeEvent('injq_add', null, { items:todo.map(qItem) }); };
@@ -10163,7 +10196,7 @@ function builderScen(S, v){
   bsFill(nf.elements.bf, n.B.full); bsFill(nf.elements.bs, n.B.short); bsFill(nf.elements.rf, n.R.full); bsFill(nf.elements.rs, n.R.short);
   BASE_SITE_KEYS.forEach(k => bsFill(nf.elements['site-' + k], n.sites[k]));
   [...nf.elements].forEach(x => x.disabled = !can);
-  $('[data-bsnamesnote]', P).textContent = can ? 'Who each force is and what the four key sites are called. Site powers stay the same. Built-in intel packages and inject text keep their own wording.' : (ad.role === undefined && ad.auth ? 'Checking your admin sign-in…' : 'Only admins can change names. Open this game from the Admin page with Open in Builder, or sign in under Admin first.');
+  $('[data-bsnamesnote]', P).textContent = can ? 'Who each force is and what the four key sites are called. Site powers stay the same. The board swaps these names into every screen, including built-in intel and injects.' : (ad.role === undefined && ad.auth ? 'Checking your admin sign-in…' : 'Only admins can change names. Open this game from the Admin page with Open in Builder, or sign in under Admin first.');
   ['B', 'R'].forEach(sd => {
     const box = $('[data-bsside="' + sd + '"]', P);
     bsFill($('[data-bsint] textarea', box), intentOf(S, sd));
@@ -10185,11 +10218,11 @@ function builderScenWire(v){
   $('[data-bsnamesstd]', P).onclick = () => { const d = cleanNames(null); nf.elements.bf.value = d.B.full; nf.elements.bs.value = d.B.short; nf.elements.rf.value = d.R.full; nf.elements.rs.value = d.R.short; BASE_SITE_KEYS.forEach(k => nf.elements['site-' + k].value = d.sites[k]); [...nf.elements].forEach(x => x.dataset.dirty = '1'); msg('Press Save names to use these.'); };
   nf.addEventListener('submit', async ev => {
     ev.preventDefault(); if (!canNames()){ msg('Only admins can change names.'); return; }
-    const nm = cleanNames({ B:{ full:nf.elements.bf.value, short:nf.elements.bs.value }, R:{ full:nf.elements.rf.value, short:nf.elements.rs.value }, sites:Object.fromEntries(BASE_SITE_KEYS.map(k => [k, (nf.elements['site-' + k] || {}).value || NAMES.sites[k]])) });
+    const nm = cleanNames({ B:{ full:nf.elements.bf.value, short:nf.elements.bs.value }, R:{ full:nf.elements.rf.value, short:nf.elements.rs.value }, sites:Object.fromEntries(BASE_SITE_KEYS.map(k => [k, (nf.elements['site-' + k] || {}).value || NAMES.sites[k]])), scen:cleanNames(app.cfg && app.cfg.names).scen });
     const low = BASE_SITE_KEYS.map(k => nm.sites[k].toLowerCase());
     if (new Set(low).size < low.length){ msg('Give each key site a different name.'); return; }
     if (nm.B.full.toLowerCase() === nm.R.full.toLowerCase()){ msg('Blue Force and Red Force need different names.'); return; }
-    const cfg = JSON.parse(JSON.stringify(app.cfg)); if (namesDefault(nm)) delete cfg.names; else cfg.names = nm;
+    const cfg = JSON.parse(JSON.stringify(app.cfg)); { const pk = namesPack(nm); if (pk) cfg.names = pk; else delete cfg.names; }
     try {
       msg('Saving…');
       if (app.mode === 'remote') await app.db.doc('vault/' + app.vkey).set(cfg); else { app.cfg = cfg; localSave(); }
