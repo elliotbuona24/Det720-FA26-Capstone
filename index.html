@@ -2778,7 +2778,7 @@ function apply(S, e, cfg){
     // White Force queues injects.
     case 'injq_add': {
       if (!S.injq) S.injq = [];
-      (Array.isArray(p.items) ? p.items : []).forEach(it => { if (!it || typeof it.qid !== 'string' || S.injq.some(q => q.qid === it.qid) || !it.tpl || !it.tpl.text) return; const t = it.tpl; S.injq.push({ qid:it.qid, tid:String(t.id || ''), label:String(t.label || 'Inject').slice(0, 60), to:['both', 'B', 'R', 'public'].includes(t.to) ? t.to : 'both', from:hqFrom(t.from).slice(0, 30), text:String(t.text).slice(0, 900), note:String(t.note || '').slice(0, 700), oc:String(t.oc || '').slice(0, 700), mt:mtClean(t.mt), at:Number.isFinite(t.at) ? t.at : null, lvl:Number.isInteger(t.lvl) ? t.lvl : null, sent:null }); if (t.spoof) S.injq[S.injq.length - 1].spoof = String(t.spoof).trim().slice(0, 300); Object.assign(S.injq[S.injq.length - 1], winClean(t) || {}); });
+      (Array.isArray(p.items) ? p.items : []).forEach(it => { if (!it || typeof it.qid !== 'string' || S.injq.some(q => q.qid === it.qid) || !it.tpl || !it.tpl.text) return; const t = it.tpl; S.injq.push({ qid:it.qid, tid:String(t.id || ''), label:String(t.label || 'Inject').slice(0, 60), to:['both', 'B', 'R', 'public'].includes(t.to) ? t.to : 'both', from:hqFrom(t.from).slice(0, 30), text:String(t.text).slice(0, 900), note:String(t.note || '').slice(0, 700), oc:String(t.oc || '').slice(0, 700), mt:mtClean(t.mt), at:Number.isFinite(t.at) ? t.at : null, lvl:Number.isInteger(t.lvl) ? t.lvl : null, sent:null }); if (t.spoof) S.injq[S.injq.length - 1].spoof = String(t.spoof).trim().slice(0, 300); if (t.noloc === true) S.injq[S.injq.length - 1].noloc = true; else if (propOk(t.loc)) S.injq[S.injq.length - 1].loc = [+t.loc[0], +t.loc[1]]; Object.assign(S.injq[S.injq.length - 1], winClean(t) || {}); });
       S.ver++; break; }
     // White Force removes a queued inject.
     case 'injq_del': { if (!S.injq) break; const ix = S.injq.findIndex(q => q.qid === p.qid && q.sent == null); if (ix >= 0){ S.injq.splice(ix, 1); S.ver++; } break; }
@@ -3255,7 +3255,7 @@ function apply(S, e, cfg){
       const t = p.tpl || {}, id = String(t.id || '').slice(0, 40), text = String(t.text || '').trim().slice(0, 900), label = String(t.label || '').trim().slice(0, 60);
       if (!/^t[\w-]{3,40}$/.test(id) || !text || !label){ pushLog(S, 'Inject template refused: incomplete', null, e, 'rejected'); break; }
       if (!S.tpls) S.tpls = [];
-      const tp = { id, label, text, to:['both', 'B', 'R', 'public'].includes(t.to) ? t.to : 'both', from:hqFrom(t.from).slice(0, 30), at:Number.isFinite(t.at) ? Math.max(0, Math.min(300, Math.round(t.at))) : null, lvl:Number.isInteger(t.lvl) && t.lvl >= 0 && t.lvl <= 4 ? t.lvl : null, note:String(t.note || '').trim().slice(0, 700) }; { const oc = String(t.oc || '').trim().slice(0, 700); if (oc) tp.oc = oc; const mt = mtClean(t.mt); if (mt) tp.mt = mt; const wc = winClean(t); if (wc) Object.assign(tp, wc); const sp = String(t.spoof || '').trim().slice(0, 300); if (sp) tp.spoof = sp; }
+      const tp = { id, label, text, to:['both', 'B', 'R', 'public'].includes(t.to) ? t.to : 'both', from:hqFrom(t.from).slice(0, 30), at:Number.isFinite(t.at) ? Math.max(0, Math.min(300, Math.round(t.at))) : null, lvl:Number.isInteger(t.lvl) && t.lvl >= 0 && t.lvl <= 4 ? t.lvl : null, note:String(t.note || '').trim().slice(0, 700) }; { const oc = String(t.oc || '').trim().slice(0, 700); if (oc) tp.oc = oc; const mt = mtClean(t.mt); if (mt) tp.mt = mt; const wc = winClean(t); if (wc) Object.assign(tp, wc); const sp = String(t.spoof || '').trim().slice(0, 300); if (sp) tp.spoof = sp; if (t.noloc === true) tp.noloc = true; else if (propOk(t.loc)){ tp.loc = [+t.loc[0], +t.loc[1]]; tp.locTxt = String(t.locTxt || '').slice(0, 40); } }
       const ix = S.tpls.findIndex(x => x.id === id), ph = String(t.phase || (ix >= 0 && S.tpls[ix].phase) || '').trim().slice(0, 20); if (ph) tp.phase = ph; if (ix >= 0) S.tpls[ix] = tp; else S.tpls.push(tp); S.ver++;
       pushLog(S, 'Inject template ' + (ix >= 0 ? 'updated' : 'saved') + ': ' + label, null, e);
       break; }
@@ -5308,7 +5308,7 @@ function scoreTable(S, sides){
 // Adds room names to text on the indoor plan.
 function roomify(text){
   if (!ROOMS_LIVE || !text) return text; const M = mapCfg(app.S);
-  return String(text).replace(/(?:18T\s*TL\s*)?\b\d{4,5}\s\d{4,5}\b/g, m => { const p = gridPoint(M, m); const r = p && roomOf(p.pt); return r ? m + ' [' + roomLabel(r) + ']' : m; });
+  return String(text).replace(/(?:\d{1,2}[C-HJ-NP-X]\s*[A-HJ-NP-Z][A-HJ-NP-V]\s*)?\b\d{4,5}\s\d{4,5}\b/g, m => { const p = gridPoint(M, m); const r = p && roomOf(p.pt); return r ? m + ' [' + roomLabel(r) + ']' : m; });
 }
 // Rooms inside a show of force zone (indoor).
 function showRooms(rq){ return ROOMS_LIVE ? ROOMS_LIVE.list.filter(rm => rm.pts.some(([k, q]) => k !== 'wc' && distM(q, rq.center) <= rq.radius)) : []; }
@@ -5444,13 +5444,25 @@ function gridPrec(M, text){
   if (/^\d{4,10}$/.test(d) && d.length % 2 === 0) return Math.pow(10, 5 - d.length / 2);
   return 10;
 }
-// Map point of an inject or intel problem: its prop, militia target, or the 18T TL grid in its text.
-function refLoc(S, ref){ const k = String(ref || '').slice(0, 1), id = String(ref || '').slice(2), M = mapCfg(S);
-  if (k === 'q'){ const q = (S.injq || []).find(x => x.qid === id); if (!q) return null; const u = Object.values(S.propUses || {}).find(u => u.kind === 'tpl' && u.item === q.tid && (((S.propSt || {})[u.id] || {}).pt || u.pt)); if (u) return ((S.propSt || {})[u.id] || {}).pt || u.pt; if (q.mt && q.mt.pt) return q.mt.pt;
-    const m = /18T\s*TL\s*(\d{4,5})\s*(\d{4,5})/i.exec(q.sentText || q.text || ''); if (m && typeof locate === 'function') return locate(M, m[1] + ' ' + m[2]); return null; }
+// A full MGRS grid in text, in any zone (18T TL 59643 22031, 29U PV 82815 02899).
+const MGRS_FULL_RE = /\b(\d{1,2}[C-HJ-NP-X])\s*([A-HJ-NP-Z][A-HJ-NP-V])\s*(\d{4,5})\s*(\d{4,5})\b/i;
+// An example grid for the map in use, for hints and placeholders. full = 10-digit with zone, short = 8-digit.
+function gridEg(full){ const M = mapCfg(app && app.S); if (!M || !M.sw || !M.ne) return full ? '18T TL 59643 22031' : '5964 2203';
+  const p = GEO.toMGRS((M.sw[0] + M.ne[0]) / 2, (M.sw[1] + M.ne[1]) / 2, 5).split(' '); return full ? p.join(' ') : p[2].slice(0, 4) + ' ' + p[3].slice(0, 4); }
+// Map point of an inject or intel problem. Order: No location (none), a location set in the Builder,
+// the inject's props (with several props, the one nearest `from` when given, else the first), its militia target,
+// then the first full MGRS grid in its text.
+function refLoc(S, ref, from){ const k = String(ref || '').slice(0, 1), id = String(ref || '').slice(2);
+  if (k === 'q'){ const q = (S.injq || []).find(x => x.qid === id); if (!q) return null; const T = (S.tpls || []).find(t => t.id === q.tid) || {};
+    if (q.noloc || T.noloc) return null;
+    const L = q.loc || T.loc; if (propOk(L)) return L;
+    const pts = Object.values(S.propUses || {}).filter(u => u.kind === 'tpl' && u.item === q.tid).map(u => ((S.propSt || {})[u.id] || {}).pt || u.pt).filter(propOk);
+    if (pts.length) return from && propOk(from) && pts.length > 1 ? pts.slice().sort((a, b) => distM(a, from) - distM(b, from))[0] : pts[0];
+    if (q.mt && q.mt.pt) return q.mt.pt;
+    const m = MGRS_FULL_RE.exec(q.sentText || q.text || ''); if (m && m[3].length === m[4].length){ const pt = GEO.parsePoint(m[1] + m[2] + m[3] + m[4]); if (pt) return pt; } return null; }
   if (k === 'p'){ const P = allProblems(S).find(x => x.id === id); if (!P) return null; const w = (P.wps && P.wps[0]) || P.wp; return w && w.pt ? w.pt : null; } return null; }
 // Why a typed grid can't be read, or ''.
-function gridBad(M, text){ const t = String(text || '').trim(); if (!t) return ROOMS_LIVE ? 'Add a room or a grid.' : 'Add a grid.'; if (ROOMS_LIVE && roomFind(t)) return ''; if (/^[A-L]\s*\d{1,2}(\s*[-–]?\s*\d)?$/i.test(t)) return 'Use an MGRS grid (for example 5964 2203), not a play square like ' + t.toUpperCase() + '.'; return gridPoint(M, t) ? '' : ROOMS_LIVE ? 'The board cannot read "' + t + '". Type a room, for example 303 or Armory.' : 'The board cannot read "' + t + '". Use an MGRS grid such as 59 21, 596 220, 5964 2203, 59643 22031 or 18T TL 59643 22031.'; }
+function gridBad(M, text){ const t = String(text || '').trim(); if (!t) return ROOMS_LIVE ? 'Add a room or a grid.' : 'Add a grid.'; if (ROOMS_LIVE && roomFind(t)) return ''; if (/^[A-L]\s*\d{1,2}(\s*[-–]?\s*\d)?$/i.test(t)) return 'Use an MGRS grid (for example 5964 2203), not a play square like ' + t.toUpperCase() + '.'; return gridPoint(M, t) ? '' : ROOMS_LIVE ? 'The board cannot read "' + t + '". Type a room, for example 303 or Armory.' : 'The board cannot read "' + t + '". Use an MGRS grid such as ' + gridEg(false) + ' or ' + gridEg(true) + '.'; }
 // Reads a typed grid (MGRS, short grid or room) into a point and its precision.
 function gridPoint(M, text){
   const t = String(text || '').trim(); if (!t) return null;
@@ -6267,7 +6279,7 @@ function ocScenes(S, v, o){
   const here = ROOMS_LIVE ? (inRm ? { room:inRm, pt:inRm.pt, acc:0 } : null) : app.ocHere && Date.now() - app.ocHere.t < 120000 ? app.ocHere : null;
   $('[data-ocscenegps]', v).textContent = ROOMS_LIVE ? (inRm ? 'Your team: ' + roomLabel(inRm) : 'Your team has not checked in to a room') : here ? 'GPS ±' + here.acc + ' m' : located ? 'No GPS: tap the inject your team is at' : '';
   if (!app.ocNear) app.ocNear = {};
-  list.forEach(x => { x.rm = ROOMS_LIVE ? injRoomOf(S, x.q.tid, x.pt) : null; x.d = !ROOMS_LIVE && here && x.pt ? distM(here.pt, x.pt) : null; x.near = ROOMS_LIVE ? !!(here && x.rm && x.rm === here.room) : x.d != null && here.acc <= 150 && x.d <= 60 + Math.min(here.acc, 40);
+  list.forEach(x => { if (!ROOMS_LIVE && here && x.pt) x.pt = refLoc(S, 'q:' + x.id, here.pt) || x.pt; x.rm = ROOMS_LIVE ? injRoomOf(S, x.q.tid, x.pt) : null; x.d = !ROOMS_LIVE && here && x.pt ? distM(here.pt, x.pt) : null; x.near = ROOMS_LIVE ? !!(here && x.rm && x.rm === here.room) : x.d != null && here.acc <= 150 && x.d <= 60 + Math.min(here.acc, 40);
     if (x.near && !app.ocNear[x.id]){ app.ocNear[x.id] = true; x.fresh = true; } });
   { const curNear = list.some(y => y.id === app.ocInj && y.near), hit = list.find(x => x.fresh);
     if (hit){ if (!curNear){ app.ocInj = hit.id; app.ocInjAuto = true; } app.ocJump = true; msgSound(); try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch(e){} toast('GPS: your team is at ' + hit.q.label + '. ' + (curNear ? 'Tap Switch to this one when ready.' : hit.scene ? 'Read the scene to the team now.' : 'Its card is open on the Now tab.')); } }
@@ -6325,7 +6337,7 @@ function renderOCWhite(S, v){
   const ocsFor = n => Object.values(S.ocs).filter(o => !o.removed && o.side === n.side && o.team === n.team).map(o => esc(o.name)).join(', ');
   S.nines.filter(n => n.status === 'open').forEach(n => q.push('<div class="li"><div class="grow"><span class="chip ' + n.side + '">' + SIDES[n.side].name + '</span> <b>Strike 9-line</b> <span class="small muted">' + hhmm(n.g) + ' | ' + esc(n.name) + (ocsFor(n) ? ' - POC ' + ocsFor(n) : ' - No POC attached') + '</span><div class="small">' + esc(nineText(n)) + '</div></div><div class="row" style="flex:0 0 auto"><button type="button" data-nineres="' + n.id + '" data-ok="1">Correct, send to C2</button><button type="button" data-nineres="' + n.id + '" data-ok="0">Deny</button></div></div>'));
   const injPick = r => { if (r.kind !== 'call') return ''; const sd = r.side, L = refList(S, sd), o = S.ocs[r.oc], tm = r.fix ? S.teams[sd][r.fix.team] : o && o.team && o.side === sd ? S.teams[sd][o.team] : null, fx = r.fix || (tm && tm.last && tm.last.gps ? tm.last : null);
-    const near = fx ? L.map(([k, n]) => { const p = refLoc(S, k); return p ? [k, n, distM(p, fx.gps)] : null; }).filter(Boolean).sort((a, b) => a[2] - b[2]) : [];
+    const near = fx ? L.map(([k, n]) => { const p = refLoc(S, k, fx.gps); return p ? [k, n, distM(p, fx.gps)] : null; }).filter(Boolean).sort((a, b) => a[2] - b[2]) : [];
     const fits = k => { if (!/^q:/.test(k)) return r.call === 'field' || r.call === 'custom'; const q = (S.injq || []).find(x => x.qid === k.slice(2)), ks = Object.keys(CALL_DONE).filter(d => CALL_DONE[d].includes(r.call)); return !!(q && (ks.includes(q.done) || r.call === 'custom')); };
     let pre = r.inj || ''; if (!pre && r.refAns === 'unk'){ const m = near.find(x => x[2] <= 150 && fits(x[0])); if (m) pre = m[0]; } if (!pre && r.refAns !== 'none') pre = r.injGuess || '';
     if (!L.length && !pre) return r.refAns === 'none' ? '<div class="small muted">POC: not for an inject or package.</div>' : '';
@@ -6435,7 +6447,7 @@ async function sendTeamPos(side, opts){
   const repText = opts.gpsOnly ? '' : $('[data-grid]', v).value.trim();
   const rep = repText ? locate(M, repText) : null;
   if (repText){ const bad = gridBad(M, repText); if (bad){ toast(bad, true); return; } }
-  if (repText && !rep){ toast('That grid didn’t read. Use MGRS like 5892 2345 or 18T TL 58927 23452.', true); return; }
+  if (repText && !rep){ toast('That grid didn’t read. Use MGRS like ' + gridEg(false) + ' or ' + gridEg(true) + '.', true); return; }
   if (ROOMS_LIVE && repText){ const rr = roomFind(repText); if (rr) setMyRoom(rr); }
   if (!opts.silent){ $('[data-send]', v).disabled = true; $('[data-send]', v).textContent = 'Getting GPS…'; }
   const g = await getGPS();
@@ -6472,7 +6484,7 @@ function buildTeam(side){
       <div class="lmap teammap" data-tmap hidden></div>${mapKeyHTML(false)}</div>
     <div class="panel stack" data-ps="map"><h2>Report your position</h2>
       <p class="small muted" style="margin:0">Enter your grid from the map. The phone's GPS fix is attached for your C2.</p>
-      <label>Your grid from the map (MGRS)<input data-grid autocomplete="off" placeholder="Example: 5892 2345 or 18T TL 58927 23452"></label>
+      <label>Your grid from the map (MGRS)<input data-grid autocomplete="off" placeholder="Example: ${gridEg(false)} or ${gridEg(true)}"></label>
       <label>Status<select data-status><option>Moving</option><option>At objective</option><option>Holding</option><option>Halted: suspected IED</option><option>Treating a casualty</option><option>Need help</option></select></label>
       <button type="button" class="btn-side team-big" data-send>Send position</button>
       <label class="chk"><input type="checkbox" data-auto> Also send GPS by itself every 10 minutes</label>
@@ -6486,7 +6498,7 @@ function buildTeam(side){
       <div class="list" data-ctlist></div></div>
     <div class="panel stack" data-ps="act"><h2>Strike 9-line</h2>
       <p class="small muted" style="margin:0">Read the full 9-line to your POC first. Only the target and location are sent. Your POC or the White Force must confirm it before it reaches your C2.</p>
-      <div class="row"><label>Target<select data-ntarget><option value="cache">Militia weapons cache</option><option value="other">${esc(SIDES[OTHER[side]].name)} position</option></select></label><label>Target location (MGRS grid)<input data-nloc maxlength="40" autocomplete="off" placeholder="Example: 5892 2345 or 18T TL 58920 23450"></label></div>
+      <div class="row"><label>Target<select data-ntarget><option value="cache">Militia weapons cache</option><option value="other">${esc(SIDES[OTHER[side]].name)} position</option></select></label><label>Target location (MGRS grid)<input data-nloc maxlength="40" autocomplete="off" placeholder="Example: ${gridEg(false)} or ${gridEg(true)}"></label></div>
       <button type="button" class="btn-side team-big" data-nsend>Send 9-line for checking</button>
       <div class="list" data-nlist></div></div>
   </div>`;
@@ -6576,7 +6588,7 @@ function renderTeam(S, side){
   if (tm && !tm.hidden && tm._lm) drawDyn(tm._lm, S, side, { team:true });
   const os = S.orders.filter(o => o.side === side && (o.team === 'all' || o.team === me.id));
   { const h = os.length ? os.slice().reverse().map(o => { const r = o.rep && o.rep[me.id] != null; return '<div class="li"><div class="grow"><span class="small muted">' + hhmm(o.g) + (o.team === 'all' ? ' - All teams' : ' - To you') + '</span><div>' + esc(o.text) + '</div></div>' + (r ? '<span class="chip">Reported as fake</span>' : '<button type="button" data-spoofrep="' + esc(o.id) + '" style="flex:0 0 auto" title="Use this if the order did not come from your C2">Report as fake</button>') + '</div>'; }).join('') : '<div class="empty">No orders yet. Your C2 sends them from the board.</div>', el = $('[data-torders]', v); if (el.dataset.h !== h){ el.dataset.h = h; el.innerHTML = h; } }
-  { const li = (S.injq || []).filter(q => q.win && q.sent != null && q.closed == null && !q.spoof && !(q.res || {})[side] && (q.to === side || q.to === 'both' || q.to === 'public')).map(q => { const pt = refLoc(S, 'q:' + q.qid); return { q, pt, end:injEnd(q) }; }).filter(x => x.pt || ROOMS_LIVE).sort((a, b) => (a.end == null) - (b.end == null) || (a.end || 0) - (b.end || 0));
+  { const li = (S.injq || []).filter(q => q.win && q.sent != null && q.closed == null && !q.spoof && !(q.res || {})[side] && (q.to === side || q.to === 'both' || q.to === 'public')).map(q => { const pt = refLoc(S, 'q:' + q.qid, app.tHere && app.tHere.pt); return { q, pt, end:injEnd(q) }; }).filter(x => x.pt || ROOMS_LIVE).sort((a, b) => (a.end == null) - (b.end == null) || (a.end || 0) - (b.end || 0));
     teamNear(S, side, li);
     { const me2 = teamGet(side), bx = $('[data-tsitebox]', v), d = me2 ? dwellInfo(S, side, me2.id, dwellTrack(S, side, 't-' + me2.id, app.tHere)) : [], hh = d.map(i => { const tx = dwellText(S, side, i, false); return tx ? '<div class="octm-site' + (tx.lvl === 'now' ? ' now' : tx.lvl === 'next' ? ' warn' : '') + '">' + esc(tx.t) + '</div>' : ''; }).join('') + '<p class="small muted" style="margin:4px 0 0">At a site your wing holds: ' + SITE_DWELL + ' min, then move ' + SITE_NEAR + ' m away for ' + SITE_OUT + ' min. To defend, a team must arrive after contention starts.</p>';
       { const ac = $('[data-tacc]', v), ah = gpsAccBox(app.tHere); if (ac && ac.dataset.h !== ah){ ac.dataset.h = ah; ac.innerHTML = ah; } }
@@ -9180,6 +9192,8 @@ function buildWhite(){
         <form class="stack" data-tplf>
           <div class="row"><label for="tplLabel">Name<input id="tplLabel" name="label" maxlength="60" required placeholder="Example: IED tip (Blue Force)"></label><label for="tplTo" style="flex:0 0 160px">To<select id="tplTo" name="to"><option value="both">Both wings</option><option value="B">Blue Force only</option><option value="R">Red Force only</option><option value="public">Public screen</option></select></label><label for="tplFrom" style="flex:0 0 200px">From<input id="tplFrom" name="from" maxlength="30" value="AOC"></label></div>
           <label for="tplText">Message<textarea id="tplText" name="text" maxlength="900" required placeholder="Example: Locals saw men burying something on your supply road. Check it before your next move."></textarea></label>
+          <div class="row"><label for="tplLocMode" style="flex:0 0 280px">Location (where POC O/C phones open the POC brief)<select id="tplLocMode" name="locmode"><option value="auto">Automatic: first full grid in the message</option><option value="set">Set a location (forces do not see it)</option><option value="none">No location</option></select></label><label for="tplLoc" data-tplsetloc>Grid<input id="tplLoc" name="loc" maxlength="40" autocomplete="off" placeholder="Full grid, short grid or lat, long"></label></div>
+          <p class="small" data-tplloc style="margin:0"></p>
           <div class="row"><label for="tplAt" style="flex:0 0 200px">Planned time (minutes after STARTEX)<input id="tplAt" name="at" type="number" min="0" max="300" placeholder="Optional"></label><label for="tplLvl" style="flex:0 0 220px">Or send at escalation level<select id="tplLvl" name="lvl"><option value="">No level</option><option value="1">Tension or higher</option><option value="2">Crisis or higher</option><option value="3">Brink or higher</option></select></label><label for="tplNote">White Force note (only the White Force sees it)<input id="tplNote" name="note" maxlength="700" placeholder="Optional: what the POCs need to set up"></label></div>
           <div class="row" style="align-items:end"><label for="tplWin" style="flex:0 0 150px">Response window (minutes)<input id="tplWin" name="win" type="number" min="0" max="120" placeholder="Untimed"></label><label for="tplWho" style="flex:0 0 190px">Who must respond<select id="tplWho" name="who"><option value="each">Each force it goes to</option><option value="any">First force closes it</option></select></label><label for="tplDone">Handled when<select id="tplDone" name="done">${Object.keys(WIN_DONE).map(k => '<option value="' + k + '">' + WIN_DONE[k] + '</option>').join('')}</select></label><label for="tplMp" style="flex:0 0 110px">Miss: points −<input id="tplMp" name="mpts" type="number" min="0" max="20" placeholder="0"></label><label for="tplMh" style="flex:0 0 130px">Miss: diplomatic −<input id="tplMh" name="mhn" type="number" min="0" max="20" placeholder="0"></label><label for="tplNeeds">The force must send (shown in the forces’ dropdowns)<input id="tplNeeds" name="needs" maxlength="80" placeholder="Leave blank to use the standard for Handled when"></label></div>
           <label for="tplOc">POC brief (optional): what the fireteam's POC reads to the team on arrival<textarea id="tplOc" name="oc" maxlength="700" rows="2" placeholder="Example: Three casualties near the fuel store. Casualty 1: heavy bleeding from the left thigh..."></textarea></label>
@@ -9253,20 +9267,44 @@ function buildWhite(){
     if (k === 'resume') writeEvent('clock_resume', null, {});
     if (k === 'reveal') writeEvent('reveal', null, { on:!(app.S && app.S.reveal) });
   });
-  { const tf = $('[data-tplf]', v), tplWinSet = t => { tf.win.value = t.win || ''; tf.who.value = t.who === 'any' ? 'any' : 'each'; tf.done.value = WIN_DONE[t.done] ? t.done : 'manual'; tf.mpts.value = (t.miss && t.miss.pts) || ''; tf.mhn.value = (t.miss && t.miss.hn) || ''; tf.needs.value = t.needs || ''; }, tplClear = () => { tf.reset(); tf.dataset.id = ''; tf.dataset.phase = ''; $('[data-tplmode]', v).textContent = ''; peSet('tpl', []); };
+  { const tf = $('[data-tplf]', v);
+    // Location line under Message: the board takes an inject's location from the first full MGRS grid in the message (or a prop tied to it in the Props step).
+    let locSeen = null;
+    const tplLoc = () => { const box = $('[data-tplloc]', v), mode = tf.locmode.value, key = mode + '|' + tf.loc.value + '|' + tf.text.value; if (!box || key === locSeen) return; locSeen = key;
+      $$('[data-tplsetloc]', v).forEach(x => x.hidden = mode !== 'set');
+      const M = mapCfg(app.S), inMap = pt => M && M.sw && M.ne && pt[0] >= M.sw[0] && pt[0] <= M.ne[0] && pt[1] >= M.sw[1] && pt[1] <= M.ne[1];
+      const say = (txt, bad) => { box.style.color = bad ? 'var(--bad)' : bad === null ? 'var(--muted)' : ''; box.textContent = txt; };
+      if (mode === 'none'){ say('No location: POC O/C phones will not buzz for this inject. The O/C opens it from the team panel by hand.', null); return; }
+      if (mode === 'set'){ const t = tf.loc.value.trim(), g = t ? gridPoint(M, t) : null;
+        if (!t){ say('Type the grid where the team must go. Only the White Force and POC O/Cs see it.', null); return; }
+        if (!g){ say('The board cannot read "' + t + '". Use a grid like ' + gridEg(true) + ' or ' + gridEg(false) + ', or lat, long.', true); return; }
+        if (!inMap(g.pt)){ say('That location is outside this game\u2019s map. Check it.', true); return; }
+        say('Location set: ' + GEO.toMGRS(g.pt[0], g.pt[1], 5) + ' (square ' + squareOf(M, g.pt) + '). Hidden from the forces. POC O/C phones buzz within about 25 m and open the POC brief. This spot is used even if props are tied to the inject.', false); return; }
+      const np = tf.dataset.id ? Object.values(app.S.propUses || {}).filter(u => u.kind === 'tpl' && u.item === tf.dataset.id).length : 0;
+      if (np){ say(np === 1 ? 'Location comes from the prop tied to this inject in the Props step. POC O/C phones buzz within about 25 m of it and open the POC brief.' : 'Location comes from the ' + np + ' props tied to this inject in the Props step. Each prop spot counts: POC O/C phones buzz within about 25 m of whichever spot is nearest and open the POC brief.', false); return; }
+      const m = MGRS_FULL_RE.exec(tf.text.value), pt = m && m[3].length === m[4].length ? GEO.parsePoint(m[1] + m[2] + m[3] + m[4]) : null;
+      if (pt){ if (!inMap(pt)){ say('The grid ' + m[1] + ' ' + m[2] + ' ' + m[3] + ' ' + m[4] + ' in the message is outside this game\u2019s map. Check it.', true); return; }
+        say('Location found in the message: ' + m[1] + ' ' + m[2] + ' ' + m[3] + ' ' + m[4] + ' (square ' + squareOf(M, pt) + '). POC O/C phones buzz within about 25 m and open the POC brief.', false); }
+      else say('No location yet. Write a full grid in the message, like ' + gridEg(true) + ' (the board reads the first one it finds), or pick Set a location. A prop tied to this inject in the Props step also sets one.', null); };
+    const tplLocSet = t => { tf.locmode.value = t.noloc ? 'none' : t.loc ? 'set' : 'auto'; tf.loc.value = t.loc ? (t.locTxt || GEO.toMGRS(t.loc[0], t.loc[1], 5)) : ''; locSeen = null; tplLoc(); };
+    tf.addEventListener('input', tplLoc); tf.addEventListener('change', tplLoc); setInterval(tplLoc, 800); tplLoc();
+    const tplWinSet = t => { tf.win.value = t.win || ''; tf.who.value = t.who === 'any' ? 'any' : 'each'; tf.done.value = WIN_DONE[t.done] ? t.done : 'manual'; tf.mpts.value = (t.miss && t.miss.pts) || ''; tf.mhn.value = (t.miss && t.miss.hn) || ''; tf.needs.value = t.needs || ''; }, tplClear = () => { tf.reset(); tf.dataset.id = ''; tf.dataset.phase = ''; $('[data-tplmode]', v).textContent = ''; peSet('tpl', []); };
     tf.addEventListener('submit', async ev => { ev.preventDefault(); const fd = new FormData(tf), at = String(fd.get('at') || '').trim(), lvl = String(fd.get('lvl') || '');
       const tpl = { id:tf.dataset.id || ('t' + uid()), label:String(fd.get('label') || '').trim(), to:fd.get('to'), from:hqFrom(fd.get('from')), text:String(fd.get('text') || '').trim(), at:at === '' ? null : +at, lvl:lvl === '' ? null : +lvl, note:String(fd.get('note') || '').trim(), oc:String(fd.get('oc') || '').trim(), phase:tf.dataset.phase || '', win:+fd.get('win') || 0, who:fd.get('who'), done:fd.get('done'), miss:{ pts:+fd.get('mpts') || 0, hn:+fd.get('mhn') || 0 }, needs:String(fd.get('needs') || '').trim(), spoof:String(fd.get('spoof') || '').trim() };
       { const old = (app.S.tpls || []).find(x => x.id === tf.dataset.id); if (old && old.mt) tpl.mt = old.mt; }
+      { const mode = fd.get('locmode'), lt = String(fd.get('loc') || '').trim();
+        if (mode === 'none') tpl.noloc = true;
+        if (mode === 'set'){ const g = lt ? gridPoint(mapCfg(app.S), lt) : null; if (!g){ toast('The location grid can\u2019t be read. Fix it or pick another Location option.', true); return; } tpl.loc = [+g.pt[0].toFixed(6), +g.pt[1].toFixed(6)]; tpl.locTxt = lt.slice(0, 40); } }
       if (!tpl.label || !tpl.text){ toast('Add a name and a message.', true); return; }
       await writeEvent('tpl_save', null, { tpl }); await peSave('tpl', tpl.id); toast(tf.dataset.id ? 'Template updated.' : 'Template saved. It is under Send a message.'); tplClear(); });
     $('[data-tplclear]', v).onclick = tplClear;
-    $('[data-tplload]', v).onclick = () => { const i = $('[data-tplsrc]', v).value, t = TEMPLATES[+i]; if (i === '' || !t) { tplClear(); return; } tplClear(); tf.dataset.phase = t.phase || ''; tf.label.value = t.label; tf.to.value = t.to; tf.from.value = hqFrom(t.from); tf.text.value = nameTxt(t.text); tf.at.value = t.at != null ? t.at : ''; tf.lvl.value = t.lvl != null ? String(t.lvl) : ''; tf.note.value = t.note || ''; if (tf.oc) tf.oc.value = t.oc || ''; tplWinSet(t); $('[data-tplmode]', v).textContent = 'New template from the sample. Edit it, then save.'; };
+    $('[data-tplload]', v).onclick = () => { const i = $('[data-tplsrc]', v).value, t = TEMPLATES[+i]; if (i === '' || !t) { tplClear(); return; } tplClear(); tf.dataset.phase = t.phase || ''; tf.label.value = t.label; tf.to.value = t.to; tf.from.value = hqFrom(t.from); tf.text.value = nameTxt(t.text); tf.at.value = t.at != null ? t.at : ''; tf.lvl.value = t.lvl != null ? String(t.lvl) : ''; tf.note.value = t.note || ''; if (tf.oc) tf.oc.value = t.oc || ''; tplLocSet(t); tplWinSet(t); $('[data-tplmode]', v).textContent = 'New template from the sample. Edit it, then save.'; };
     $('[data-tplall]', v).onclick = async () => { const have = new Set((app.S.tpls || []).map(t => t.id)), todo = TEMPLATES.map((t, i) => Object.assign({ id:'tsample-' + i }, t, { text:nameTxt(t.text), note:t.note ? nameTxt(t.note) : t.note })).filter(t => !have.has(t.id));
       if (!todo.length){ toast('All sample templates are already in this game.'); return; }
       if (!confirm('Add ' + todo.length + ' sample template' + (todo.length === 1 ? '' : 's') + ' to this game? Each can be edited or deleted afterward.')) return;
       for (const tpl of todo) await writeEvent('tpl_save', null, { tpl }); toast('Added ' + todo.length + ' template' + (todo.length === 1 ? '' : 's') + '.'); };
     $('[data-tpllist]', v).addEventListener('click', ev => { const e = ev.target.closest('[data-tpledit]'), d = ev.target.closest('[data-tpldel]'), S = app.S;
-      if (e){ const t = (S.tpls || []).find(x => x.id === e.dataset.tpledit); if (!t) return; tf.dataset.id = t.id; tf.label.value = t.label; tf.to.value = t.to; tf.from.value = hqFrom(t.from); tf.text.value = t.text; tf.spoof.value = t.spoof || ''; tf.at.value = t.at != null ? t.at : ''; tf.lvl.value = t.lvl != null ? String(t.lvl) : ''; tf.note.value = t.note || ''; if (tf.oc) tf.oc.value = t.oc || ''; tplWinSet(t); peSet('tpl', peOf(S, 'tpl', t.id)); $('[data-tplmode]', v).textContent = 'Editing: ' + t.label; tf.scrollIntoView({ behavior:'smooth', block:'center' }); }
+      if (e){ const t = (S.tpls || []).find(x => x.id === e.dataset.tpledit); if (!t) return; tf.dataset.id = t.id; tf.label.value = t.label; tf.to.value = t.to; tf.from.value = hqFrom(t.from); tf.text.value = t.text; tf.spoof.value = t.spoof || ''; tf.at.value = t.at != null ? t.at : ''; tf.lvl.value = t.lvl != null ? String(t.lvl) : ''; tf.note.value = t.note || ''; if (tf.oc) tf.oc.value = t.oc || ''; tplLocSet(t); tplWinSet(t); peSet('tpl', peOf(S, 'tpl', t.id)); $('[data-tplmode]', v).textContent = 'Editing: ' + t.label; tf.scrollIntoView({ behavior:'smooth', block:'center' }); }
       if (d){ const t = (S.tpls || []).find(x => x.id === d.dataset.tpldel); if (t && confirm('Delete the template "' + t.label + '"?')) writeEvent('tpl_del', null, { id:t.id }); } });
     $('[data-crexport]', v).onclick = crExport;
     $('#crImport', v).onchange = () => { const fl = Array.from($('#crImport', v).files); $('#crImport', v).value = ''; if (fl.length) crImport(fl); };
