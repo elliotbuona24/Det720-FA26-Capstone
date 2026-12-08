@@ -5663,13 +5663,26 @@ function drawGrid(layer, M, mlayer){
     L.marker(GEO.fromUTM(zone, maxE, N, south), { icon:L.divIcon({ className:'gl m', html:lab(N), iconSize:[30, 12], iconAnchor:[-6, 6] }), interactive:false }).addTo(layer);
   }
 }
+// After the clock starts, map setup is locked until the White Force unlocks it in the Builder (this screen only).
+function mapEditLocked(){ const S = app.S; return !!(S && S.clock && S.clock.started && !app.mapUnlock); }
+// Map setup is open, on screen and not locked: only then are the play area, boundary and points editable on the map.
+function mapEditOn(ms){ return !!ms && ms.open && !mapEditLocked() && ms.getClientRects().length > 0; }
+// Shows the lock note and turns the map setup controls off while locked.
+function mapLockUI(ms){
+  if (!ms) return; const S = app.S, started = !!(S && S.clock && S.clock.started), lk = mapEditLocked();
+  const bar = $('[data-mlock]', ms); if (bar){ bar.hidden = !started; $('[data-mlocktxt]', bar).textContent = lk ? 'The clock has started, so the map is locked. Changing it now moves the grid under the players.' : 'Map editing is unlocked on this screen. Lock it again when you are done.'; $('[data-munlock]', bar).hidden = !lk; $('[data-mrelock]', bar).hidden = lk; }
+  if (ms.dataset.lk !== String(lk)){ ms.dataset.lk = String(lk);
+    if (lk) $$('input,select,textarea,button', ms).forEach(el => { if (el.disabled || el.closest('[data-mlock]') || el.matches('[data-mcenter],[data-mshow]')) return; el.disabled = true; el.dataset.lkoff = '1'; });
+    else $$('[data-lkoff]', ms).forEach(el => { el.disabled = false; delete el.dataset.lkoff; }); }
+  if (lk && app.mapDraw) mapDrawStop();
+}
 // Builder map: the drawing tools panel.
 function draftForm(){
   const ms = $('#vWhite [data-mapsetup]'); if (!ms) return null;
   const get = k => { const i = $('[data-mp="' + k + '"]', ms), t = i ? i.value.trim() : ''; return t ? GEO.parsePoint(t) : null; };
   const a = get('sw'), b = get('ne');
   const pts = MAP_POINTS.map(([k, n]) => [k, n, get(k)]).filter(x => x[2]);
-  return { ms, open:ms.open, move:!!($('[data-mmove]', ms) || {}).checked, box:a && b ? { sw:[Math.min(a[0], b[0]), Math.min(a[1], b[1])], ne:[Math.max(a[0], b[0]), Math.max(a[1], b[1])] } : null, cols:+$('[data-mcols]', ms).value || 6, rows:+$('[data-mrows]', ms).value || 5, pts };
+  return { ms, open:mapEditOn(ms), move:!!($('[data-mmove]', ms) || {}).checked, box:a && b ? { sw:[Math.min(a[0], b[0]), Math.min(a[1], b[1])], ne:[Math.max(a[0], b[0]), Math.max(a[1], b[1])] } : null, cols:+$('[data-mcols]', ms).value || 6, rows:+$('[data-mrows]', ms).value || 5, pts };
 }
 // Builder map: draws the unsaved play area and boundary while editing.
 function draftDraw(st){
@@ -5713,6 +5726,7 @@ function boundBtns(){
 // Builder map: adds a corner or boundary point where the map was clicked.
 function mapDrawClick(pt){
   const D = app.mapDraw, ms = $('#vWhite [data-mapsetup]'); if (!D || !ms) return false;
+  if (!mapEditOn(ms)){ mapDrawStop(); return false; }
   if (D.bound){ app.draftOutline = (Array.isArray(app.draftOutline) ? app.draftOutline : []).concat([pt]); boundBtns(); draftAll(); return true; }
   if (!D.first){ D.first = pt; toast('First corner set. Click the opposite corner.'); return true; }
   const a = D.first;
@@ -9169,6 +9183,7 @@ function buildWhite(){
       <div class="panel span2" data-sec="log" data-ptbox><div class="act-head"><h2>Points</h2><span class="small" data-ptlead></span></div><div data-ptchart></div><div data-pttable></div></div>
       <details class="panel span2 mapset" data-mapsetup data-sec="setup b-map" data-aoc-off><summary><b>Map setup</b> <span class="small muted">(before STARTEX)</span></summary>
         <div class="stack" style="margin-top:10px">
+          <div class="li" data-mlock hidden><span class="small grow" data-mlocktxt></span><button type="button" data-munlock style="flex:0 0 auto">Unlock map editing</button><button type="button" data-mrelock style="flex:0 0 auto" hidden>Lock map</button></div>
           <p class="small muted" style="margin:0">MGRS or latitude and longitude in any common format, or the last map click. Last click: <b class="mono" data-lastclick>—</b></p>
           <div class="li"><label>Find the field: center on<input data-mcenter placeholder="Example: 40.8275, -77.8570 or an MGRS grid"></label><button type="button" data-mshow>Show on the map</button></div>
           <div class="row" style="justify-content:flex-start;align-items:center"><button type="button" class="btn-side" data-mdraw style="flex:0 0 auto">Draw the play area on the map</button><button type="button" data-mdrawoff style="flex:0 0 auto" hidden>Stop drawing</button><span class="small muted" data-mdrawmsg>Click two opposite corners on the map, then drag the round corner handles to adjust. The orange dashed grid is a preview until you save.</span></div>
@@ -9399,7 +9414,7 @@ function buildWhite(){
     if (k === 'intel'){ const f = $('[data-ipbuild]', v); if (f) f.open = true; }
     if (k === 'setup'){ const f = $('[data-mapsetup]', v); if (f) f.open = true; }
     pref.set('marala-wtab', k);
-    setTimeout(() => $$('.lmap').forEach(x => { if (x._lm) x._lm.map.invalidateSize(); }), 60);
+    setTimeout(() => { $$('.lmap').forEach(x => { if (x._lm) x._lm.map.invalidateSize(); }); draftAll(); }, 60);
     if (scroll) window.scrollTo({ top:0, behavior:'smooth' });
   };
   $('[data-wnav]', v).addEventListener('click', ev => { const b = ev.target.closest('[data-wtab]'); if (b) setTab(b.dataset.wtab, true); });
@@ -9520,6 +9535,8 @@ function buildWhite(){
   $('[data-mrevert]', ms).onclick = () => { if (!confirm('Throw away the changes you have not saved and go back to the saved map?')) return; mapDrawStop(); app.draftOutline = undefined; app.mapFilled = false; app.mapKey = null; app.previewMap = null; refresh(true); setTimeout(draftAll, 200); toast('Back to the saved map.'); };
   $('[data-mhist]', ms).addEventListener('click', ev => { const b = ev.target.closest('[data-mhistgo]'); if (!b) return; const e = (app.events || []).find(x => x.id === b.dataset.mhistgo), std = b.dataset.mhistgo === 'std'; if (!e && !std) return; if (!confirm(std ? 'Go back to the standard Area 5 map? Every screen switches to it.' : 'Restore the map saved at ' + b.dataset.t + '? Every screen switches to it. You can undo this from Map history too.')) return; writeEvent('map_config', null, std ? {} : e.p); mapDrawStop(); app.draftOutline = undefined; app.mapFilled = false; app.mapKey = null; app.previewMap = null; toast('Map restored.'); setTimeout(draftAll, 300); });
   ms.addEventListener('toggle', () => { if (!ms.open) mapDrawStop(); boundBtns(); draftAll(); });
+  $('[data-munlock]', ms).onclick = () => { if (!confirm('Unlock map editing? The clock is running. Moving the play grid, boundary or sites changes the map under the players.')) return; app.mapUnlock = true; mapLockUI(ms); draftAll(); };
+  $('[data-mrelock]', ms).onclick = () => { app.mapUnlock = false; mapLockUI(ms); draftAll(); };
   ms.addEventListener('change', ev => { if (ev.target.matches('[data-mp],[data-mcols],[data-mrows]')) draftAll(); });
   $('[data-mshow]', ms).onclick = () => { const pt = GEO.parsePoint($('[data-mcenter]', ms).value); if (!pt){ toast('That point didn’t read.', true); return; } const d = 0.006; app.previewMap = { sw:[pt[0] - d, pt[1] - d * 1.3], ne:[pt[0] + d, pt[1] + d * 1.3], preview:true }; refresh(true); toast('Showing the area. Click the map to read grids.'); };
   $('[data-mpoiadd]', ms).onclick = () => { if (!app.lastClick){ toast('Click a point on the map first.', true); return; } const ta = $('[data-mpois]', ms); ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + 'Interest point ' + (ta.value.trim() ? ta.value.trim().split('\n').length + 1 : 1) + ' | ' + fmtPt(app.lastClick); ta.focus(); };
@@ -10307,6 +10324,7 @@ function renderWhite(S, now){
   if (app.tplKey !== tkey){ app.tplKey = tkey; const qd = new Set((S.injq || []).map(q => q.tid)); $('[data-tpln]', v).textContent = '(' + TP.length + ')'; $('[data-templates]', v).innerHTML = TP.length ? TP.map((t, i) => [t, i]).sort((x, y) => ((x[0].at != null ? x[0].at : x[0].lvl != null ? 1000 + x[0].lvl : 2000) - (y[0].at != null ? y[0].at : y[0].lvl != null ? 1000 + y[0].lvl : 2000)) || x[1] - y[1]).map(([t, i]) => { const ok = t.lvl != null && lvlNow >= t.lvl; return '<div class="li cmp' + (ok ? ' hot' : '') + '"><span class="tm">' + (t.at != null ? hhmm(START_G + t.at) : t.lvl != null ? LEVELS[t.lvl].name : 'Any') + '</span><span class="chip ' + (t.to === 'both' || t.to === 'public' ? '' : t.to) + '" style="flex:0 0 auto">' + ({ both:'Both', B:'Blue Force', R:'Red Force', public:'Public' })[t.to] + '</span><span class="ttl">' + esc(t.label) + '</span><button type="button" data-tpl="' + i + '" style="flex:0 0 auto">Use</button><button type="button" data-tplq="' + i + '" style="flex:0 0 auto">' + (qd.has(t.id) ? 'Queue again' : 'Queue') + '</button></div>'; }).join('') : '<div class="empty">No inject templates in this game. Build them in Intel and inject creation.</div>';
     const tl = $('[data-tpllist]', v); if (tl){ const own = S.tpls || []; tl.innerHTML = own.length ? own.map(t => '<div class="li"><div class="grow"><b>' + esc(t.label) + '</b> <span class="small muted">' + ({ both:'Both wings', B:'Blue Force', R:'Red Force', public:'Public screen' })[t.to] + (t.at != null ? ' - ' + hhmm(START_G + t.at) : t.lvl != null ? ' - ' + LEVELS[t.lvl].name + ' or higher' : '') + (t.win ? ' - ' + t.win + ' min window' : ' - untimed') + '</span><div class="small">' + esc(fillT(t.text)) + '</div>' + (t.note ? '<div class="small muted">Note: ' + esc(t.note) + '</div>' : '') + '</div><button type="button" data-tpledit="' + esc(t.id) + '" style="flex:0 0 auto">Edit</button><button type="button" data-tpldel="' + esc(t.id) + '" style="flex:0 0 auto">Delete</button></div>').join('') : '<div class="empty">No templates built in this game yet.</div>'; } }
   const M0 = mapCfg(S), ms = $('[data-mapsetup]', v);
+  { const was = ms && ms.dataset.lk; mapLockUI(ms); if (ms && was !== ms.dataset.lk) draftAll(); }
   { const hist = (app.events || []).filter(e => e.type === 'map_config').slice().sort((a, b) => (a.ts || 0) - (b.ts || 0)), hk = hist.map(e => e.id).join(','), hb = $('[data-mhist]', v);
     if (hb && hb.dataset.k !== hk){ hb.dataset.k = hk; const fm = t => { const d = new Date(t); return d.toLocaleDateString(undefined, { month:'short', day:'numeric' }) + ' ' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0'); };
       const rows = hist.slice().reverse().map((e, i) => { const p = e.p || {}, std = !(p.sw && p.ne), t = fm(e.ts || 0); return '<div class="li"><div class="grow"><b>' + (std ? 'Standard Area 5 map' : (p.cols || 6) + ' by ' + (p.rows || 5) + ' grid' + (Array.isArray(p.outline) && p.outline.length > 2 ? ', boundary' : '') + ', ' + Object.keys(p.sites || {}).length + ' points') + '</b> ' + (i === 0 ? '<span class="chip ok">In use</span>' : '') + '<div class="small muted">Saved ' + esc(t) + '</div></div>' + (i === 0 ? '' : '<button type="button" data-mhistgo="' + esc(e.id) + '" data-t="' + esc(t) + '" style="flex:0 0 auto">Restore</button>') + '</div>'; });
