@@ -22,7 +22,7 @@ const RECOVERY_CODE_HASH = "3nonh9lo9n";
    The apiKey is public by design: access is controlled by firestore.rules and by the key's
    website restrictions in Google Cloud. RECOVERY_CODE_HASH: hash of the offline reset code. */
 </script>
-<title>Marala Island Board</title>
+<title>WIRE Board</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2313406e'/%3E%3Cpath d='M8 46c6-11 14-17 24-17s18 6 24 17z' fill='%23e9c46a'/%3E%3Cpath d='M19 38c5-9 11-13 16-13 4 0 8 3 10 9z' fill='%232a9d8f'/%3E%3C/svg%3E">
 <script>(function(){try{var d=document.documentElement,t=localStorage.getItem('marala-theme'),l=localStorage.getItem('marala-look');if(t==='light'||t==='dark')d.dataset.theme=t;if(l==='github'){try{localStorage.removeItem('marala-look');}catch(e){}l=null;}var L=l==='trad'?'':(l==='clean'||l==='command'||l==='field'||l==='vscode')?l:'github';if(L)d.dataset.look=L;var b=localStorage.getItem('marala-bright');if(['-2','-1','1','2'].indexOf(b)>-1)d.dataset.bright=b;var f=localStorage.getItem('marala-fs');if(f==='s'||f==='l'||f==='xl')d.dataset.fs=f;if(localStorage.getItem('marala-calm')==='1')d.dataset.calm='1';}catch(e){}})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -687,7 +687,7 @@ body.paused-bar .ip-full{top:var(--pbh,0px)}
 
 <div class="app" id="root">
   <div class="topbar">
-    <div class="brand"><h1>Marala Island Board</h1><span class="tag" id="gameTag">Capstone - Coalition vs North Korea</span></div>
+    <div class="brand"><h1>WIRE Board</h1><span class="tag" id="gameTag">Det 720 exercises</span></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <span id="roleBadge"></span>
       <button id="helpBtn" type="button" aria-haspopup="dialog">Help</button>
@@ -709,8 +709,8 @@ body.paused-bar .ip-full{top:var(--pbh,0px)}
 
   <section id="gate" class="gate" hidden>
     <div class="stack">
-      <h1>Marala Island Board</h1>
-      <p class="lede" id="gateLede">Live game board for the Capstone exercise: Blue Force (US-led Coalition) versus Red Force (North Korea).</p>
+      <h1>WIRE Board</h1>
+      <p class="lede" id="gateLede">Wargaming, Intelligence, command Relationships and Expeditionary skills: the live game board for Det 720 exercises.</p>
     </div>
     <div id="gateNoGame" class="panel" hidden>
       <h2>No game set up yet</h2>
@@ -3892,7 +3892,7 @@ document.addEventListener('visibilitychange', wakeSync);
 document.addEventListener('pointerdown', () => { if (wakeWanted() && !wakeLock) wakeSync(); });
 document.addEventListener('change', ev => { if (ev.target.matches && ev.target.matches('[data-wake]')){ pref.set('marala-wake', ev.target.checked ? '1' : '0'); wakeSync(); } });
 // Browser tab title.
-const BASE_TITLE = 'Marala Island Board';
+const BASE_TITLE = 'WIRE Board';
 // Tab icons for each role.
 const VIEW_ICONS = (() => {
   const bg = (a, b) => '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#g)"/>';
@@ -4269,7 +4269,7 @@ function route(){
   applyNames(app.cfg);
   const saved = LS.get('marala-role-' + (app.gid || 'none'));
   if (!app.role && saved && app.cfg) app.role = saved;
-  $('#gameTag').textContent = natTxt(app.cfg ? (app.cfg.name || 'Game') + ' - Coalition vs North Korea' : 'Capstone - Coalition vs North Korea'); { const ld = $('#gateLede'); if (ld){ ld.dataset.t = ld.dataset.t || ld.textContent; ld.textContent = natTxt(ld.dataset.t); } }
+  $('#gameTag').textContent = app.cfg ? natTxt((app.cfg.name || 'Game') + ' - Coalition vs North Korea') : 'Det 720 exercises';
   if (app.wantSetup){ show('#setup'); $('#setupMulti').hidden = !app.multi; $('#sGamePin').required = !!app.multi; return; }
   if (app.wantAdmin){ show('#admin'); adminRender(); return; }
   if (app.multi && !app.gid){ app.role = null; renderMenu(); return; }
@@ -4557,7 +4557,7 @@ function packOutline(o){ return Array.isArray(o) && o.length > 2 ? o.map(q => ({
 async function readMapFile(fl){
   let d = null; try { d = JSON.parse(await fl.text()); } catch(e){}
   const m = d && d.app === 'marala-map' ? d.map : null, okPt = q => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite);
-  if (!m || !okPt(m.sw) || !okPt(m.ne) || !m.sites || !Object.values(m.sites).every(okPt)) throw new Error('That is not a Marala map file.');
+  if (!m || !okPt(m.sw) || !okPt(m.ne) || !m.sites || !Object.values(m.sites).every(okPt)) throw new Error('That is not a WIRE Board map file.');
   return { name:d.name || fl.name, p:{ sw:m.sw, ne:m.ne, cols:+m.cols || 7, rows:+m.rows || 8, step:+m.step || 100, sites:m.sites, pois:(Array.isArray(m.pois) ? m.pois : []).filter(x => x && okPt(x.pt)).slice(0, 30), outline:Array.isArray(m.outline) && m.outline.every(okPt) ? packOutline(m.outline) : null } };
 }
 $('#sMapClear').onclick = () => { $('#sMapFile').value = ''; };
@@ -5096,7 +5096,7 @@ function aarReportHTML(aar){
     '<h2>' + (X.indoor && X.indoor.paths ? 16 : 15) + '. Help Use</h2><p>Who opened Help during the game. Repeat opens within a minute count once.</p><table class="data"><thead><tr><th>Role</th><th>Name</th><th class="num">Opens</th><th>First</th><th>Last</th></tr></thead><tbody>' + ((X.helpUse || []).length ? X.helpUse.map(u => '<tr><td>' + h(u.role) + '</td><td>' + h(u.name || '–') + '</td><td class="num">' + u.n + '</td><td>' + t(u.first) + '</td><td>' + t(u.last) + '</td></tr>').join('') : none(5, 'Nobody opened Help.')) + '</tbody></table>' +
     '<h2 class="pb">Annex A. Chronology of Key Events</h2><table class="data"><thead><tr><th style="width:.7in">Time</th><th style="width:1in">Force</th><th>Event</th></tr></thead><tbody>' + aar.log.filter(e => KEY.test(e.type || '')).map(logRow).join('') + '</tbody></table><p class="note">Struck-through entries were refused by the board. Voided entries are left out of every count.</p>' +
     '<h2 class="pb">Annex B. Full Board Log (' + aar.log.length + ' entries)</h2><table class="data"><thead><tr><th style="width:.7in">Time</th><th style="width:1in">Force</th><th>Entry</th></tr></thead><tbody>' + aar.log.map(logRow).join('') + '</tbody></table>' +
-    '<div class="foot">Generated by the Marala Island board. Points and meters are computed by the board’s rules.</div></main></body></html>';
+    '<div class="foot">Generated by the WIRE Board. Points and meters are computed by the board’s rules.</div></main></body></html>';
 }
 // Shows the phase change banner.
 function phaseUI(S, now){
@@ -5228,7 +5228,7 @@ function importBackup(file){
       if (app.mode === 'remote'){ uploadBackup(d); return; }
       app.gid = d.gid || ('g' + Date.now().toString(36)); app.cfg = d.cfg; app.events = d.events; app.role = null; app.built = null;
       localSave(); toast('Backup loaded: ' + (d.cfg.name || 'game') + ', ' + d.events.length + ' events.'); route();
-    } catch(e){ toast('That file isn\u2019t a Marala board backup.', true); }
+    } catch(e){ toast('That file isn\u2019t a WIRE Board backup.', true); }
   };
   r.readAsText(file);
 }
